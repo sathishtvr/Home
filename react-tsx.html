@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>React Finance Manager - TSX Version</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+        /* Header */
+        .header { background: rgba(255,255,255,0.95); border-radius: 15px; padding: 20px 30px; margin-bottom: 20px; }
+        .header-content { display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 1.8rem; font-weight: 700; color: #2d3748; display: flex; align-items: center; gap: 10px; }
+
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: rgba(255,255,255,0.95); border-radius: 15px; padding: 25px; }
+        .stat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .stat-label { font-size: 0.9rem; color: #718096; font-weight: 500; }
+        .stat-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; }
+        .stat-icon.green { background: linear-gradient(135deg, #48bb78, #38a169); }
+        .stat-icon.red { background: linear-gradient(135deg, #f56565, #e53e3e); }
+        .stat-icon.blue { background: linear-gradient(135deg, #4299e1, #3182ce); }
+        .stat-icon.orange { background: linear-gradient(135deg, #ed8936, #dd6b20); }
+        .stat-value { font-size: 2rem; font-weight: 700; color: #2d3748; margin-bottom: 10px; }
+
+        /* Navigation */
+        .nav-tabs { display: flex; background: rgba(255,255,255,0.95); border-radius: 15px; padding: 10px; margin-bottom: 20px; flex-wrap: wrap; gap: 5px; }
+        .tab-btn { flex: 1; min-width: 120px; padding: 12px 16px; border: none; background: transparent; border-radius: 10px; cursor: pointer; font-weight: 500; color: #718096; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .tab-btn:hover { background: #f7fafc; color: #4a5568; }
+        .tab-btn.active { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+
+        /* Tab Content */
+        .tab-content { background: rgba(255,255,255,0.95); border-radius: 15px; padding: 30px; display: none; }
+        .tab-content.active { display: block; }
+
+        /* Table */
+        .data-table { width: 100%; margin-top: 20px; }
+        .data-table th { background: #f7fafc; font-weight: 600; color: #4a5568; padding: 15px 10px; }
+        .data-table td { padding: 12px 10px; border-bottom: 1px solid #e2e8f0; }
+        .amount-positive { color: #38a169; font-weight: 600; }
+        .amount-negative { color: #e53e3e; font-weight: 600; }
+
+        /* Buttons */
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container { padding: 10px; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .nav-tabs { flex-direction: column; }
+            .tab-btn { min-width: auto; }
+            .header-content { flex-direction: column; gap: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- React and dependencies -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+    <script type="text/babel">
+        // TypeScript-style interfaces (in JavaScript)
+        /**
+         * @typedef {Object} IncomeItem
+         * @property {number} id
+         * @property {string} date
+         * @property {string} description
+         * @property {string} category
+         * @property {number} amount
+         * @property {string} type
+         */
+
+        /**
+         * @typedef {Object} ExpenseItem
+         * @property {number} id
+         * @property {string} date
+         * @property {string} description
+         * @property {string} category
+         * @property {number} amount
+         * @property {string} type
+         */
+
+        /**
+         * @typedef {Object} AssetItem
+         * @property {number} id
+         * @property {string} name
+         * @property {string} category
+         * @property {number} value
+         */
+
+        /**
+         * @typedef {Object} LiabilityItem
+         * @property {number} id
+         * @property {string} name
+         * @property {string} category
+         * @property {number} amount
+         * @property {string} rate
+         */
+
+        const API_BASE = 'http://localhost/expense-manager/api-php';
+
+        // API Service Class (like TSX service)
+        class ApiService {
+            static async getIncome() {
+                const response = await axios.get(`${API_BASE}/income.php`);
+                return response.data.success ? response.data.data : [];
+            }
+
+            static async getExpenses() {
+                const response = await axios.get(`${API_BASE}/expenses.php`);
+                return response.data.success ? response.data.data : [];
+            }
+
+            static async getAssets() {
+                const response = await axios.get(`${API_BASE}/assets.php`);
+                return response.data.success ? response.data.data : [];
+            }
+
+            static async getLiabilities() {
+                const response = await axios.get(`${API_BASE}/liabilities.php`);
+                return response.data.success ? response.data.data : [];
+            }
+
+            static async addIncome(incomeData) {
+                return axios.post(`${API_BASE}/income.php`, incomeData);
+            }
+
+            static async addExpense(expenseData) {
+                return axios.post(`${API_BASE}/expenses.php`, expenseData);
+            }
+
+            static async addAsset(assetData) {
+                return axios.post(`${API_BASE}/assets.php`, assetData);
+            }
+
+            static async addLiability(liabilityData) {
+                return axios.post(`${API_BASE}/liabilities.php`, liabilityData);
+            }
+
+            static async updateIncome(id, incomeData) {
+                return axios.put(`${API_BASE}/income.php?id=${id}`, incomeData);
+            }
+
+            static async updateExpense(id, expenseData) {
+                return axios.put(`${API_BASE}/expenses.php?id=${id}`, expenseData);
+            }
+
+            static async updateAsset(id, assetData) {
+                return axios.put(`${API_BASE}/assets.php?id=${id}`, assetData);
+            }
+
+            static async updateLiability(id, liabilityData) {
+                return axios.put(`${API_BASE}/liabilities.php?id=${id}`, liabilityData);
+            }
+
+            static async deleteIncome(id) {
+                return axios.delete(`${API_BASE}/income.php?id=${id}`);
+            }
+
+            static async deleteExpense(id) {
+                return axios.delete(`${API_BASE}/expenses.php?id=${id}`);
+            }
+
+            static async deleteAsset(id) {
+                return axios.delete(`${API_BASE}/assets.php?id=${id}`);
+            }
+
+            static async deleteLiability(id) {
+                return axios.delete(`${API_BASE}/liabilities.php?id=${id}`);
+            }
+        }
+
+        // Utility Functions (like TSX utils)
+        const formatCurrency = (amount) => `₹${amount.toLocaleString()}`;
+
+        const calculateTotals = (data) => {
+            const totalIncome = data.income.reduce((sum, item) => sum + item.amount, 0);
+            const totalExpenses = data.expenses.reduce((sum, item) => sum + item.amount, 0);
+            const totalAssets = data.assets.reduce((sum, item) => sum + item.value, 0);
+            const totalLiabilities = data.liabilities.reduce((sum, item) => sum + item.amount, 0);
+            const netWorth = totalAssets - totalLiabilities;
+
+            return {
+                totalIncome,
+                totalExpenses,
+                totalAssets,
+                totalLiabilities,
+                netWorth
+            };
+        };
+
+        // Custom Hooks (React pattern)
+        const useFinanceData = () => {
+            const [data, setData] = React.useState({
+                income: [],
+                expenses: [],
+                assets: [],
+                liabilities: []
+            });
+            const [loading, setLoading] = React.useState(true);
+            const [error, setError] = React.useState(null);
+
+            const loadData = React.useCallback(async () => {
+                try {
+                    setLoading(true);
+                    setError(null);
+
+                    const [incomeData, expensesData, assetsData, liabilitiesData] = await Promise.all([
+                        ApiService.getIncome(),
+                        ApiService.getExpenses(),
+                        ApiService.getAssets(),
+                        ApiService.getLiabilities()
+                    ]);
+
+                    setData({
+                        income: incomeData,
+                        expenses: expensesData,
+                        assets: assetsData,
+                        liabilities: liabilitiesData
+                    });
+
+                    // Update DOM totals
+                    const totals = calculateTotals({
+                        income: incomeData,
+                        expenses: expensesData,
+                        assets: assetsData,
+                        liabilities: liabilitiesData
+                    });
+
+                    document.getElementById('totalIncome').textContent = formatCurrency(totals.totalIncome);
+                    document.getElementById('totalExpenses').textContent = formatCurrency(totals.totalExpenses);
+                    document.getElementById('totalAssets').textContent = formatCurrency(totals.totalAssets);
+                    document.getElementById('totalLiabilities').textContent = formatCurrency(totals.totalLiabilities);
+                    document.getElementById('netWorth').textContent = formatCurrency(totals.netWorth);
+
+                } catch (error) {
+                    console.error('Failed to load data:', error);
+                    setError('Failed to load data from API');
+                    loadSampleData();
+                } finally {
+                    setLoading(false);
+                }
+            }, []);
+
+            const loadSampleData = React.useCallback(() => {
+                const sampleData = {
+                    income: [
+                        { id: 1, date: '2024-01-01', description: 'Salary', category: 'Job', amount: 50000, type: 'income' },
+                        { id: 2, date: '2024-01-15', description: 'Freelance', category: 'Business', amount: 15000, type: 'income' }
+                    ],
+                    expenses: [
+                        { id: 1, date: '2024-01-02', description: 'Groceries', category: 'Food', amount: 3000, type: 'expense' },
+                        { id: 2, date: '2024-01-03', description: 'Electricity', category: 'Utilities', amount: 1500, type: 'expense' }
+                    ],
+                    assets: [
+                        { id: 1, name: 'House', category: 'Real Estate', value: 5000000 },
+                        { id: 2, name: 'Car', category: 'Vehicle', value: 800000 }
+                    ],
+                    liabilities: [
+                        { id: 1, name: 'Home Loan', category: 'Mortgage', amount: 2000000, rate: '8.5%' },
+                        { id: 2, name: 'Car Loan', category: 'Vehicle', amount: 300000, rate: '10.2%' }
+                    ]
+                };
+
+                setData(sampleData);
+                const totals = calculateTotals(sampleData);
+                document.getElementById('totalIncome').textContent = formatCurrency(totals.totalIncome);
+                document.getElementById('totalExpenses').textContent = formatCurrency(totals.totalExpenses);
+                document.getElementById('totalAssets').textContent = formatCurrency(totals.totalAssets);
+                document.getElementById('totalLiabilities').textContent = formatCurrency(totals.totalLiabilities);
+                document.getElementById('netWorth').textContent = formatCurrency(totals.netWorth);
+            }, []);
+
+            React.useEffect(() => {
+                loadData();
+            }, [loadData]);
+
+            return { data, loading, error, loadData };
+        };
+
+        // Main App Component (TSX-style)
+        const App = () => {
+            const { data, loading, error, loadData } = useFinanceData();
+            const [activeTab, setActiveTab] = React.useState('income');
+
+            // Tab switching effect
+            React.useEffect(() => {
+                const tabBtns = document.querySelectorAll('.tab-btn');
+                const tabContents = document.querySelectorAll('.tab-content');
+
+                tabBtns.forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const targetTab = this.getAttribute('data-tab');
+
+                        tabBtns.forEach(b => b.classList.remove('active'));
+                        tabContents.forEach(c => c.classList.remove('active'));
+
+                        this.classList.add('active');
+                        document.getElementById(targetTab).classList.add('active');
+                    });
+                });
+
+                // Initialize DataTables
+                setTimeout(() => {
+                    if ($('.data-table').length > 0) {
+                        $('.data-table').each(function() {
+                            if (!$.fn.DataTable.isDataTable(this)) {
+                                $(this).DataTable({
+                                    responsive: true,
+                                    pageLength: 10,
+                                    dom: 'Bfrtip',
+                                    buttons: ['copy', 'csv', 'excel', 'pdf', 'print'],
+                                    language: {
+                                        search: "Search:",
+                                        lengthMenu: "Show _MENU_ entries",
+                                        info: "Showing _START_ to _END_ of _TOTAL_ entries",
+                                        paginate: {
+                                            first: "First",
+                                            last: "Last",
+                                            next: "Next",
+                                            previous: "Previous"
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }, 500);
+
+                // Populate tables
+                populateTable('incomeTableBody', data.income, 'income');
+                populateTable('expensesTableBody', data.expenses, 'expenses');
+                populateTable('assetsTableBody', data.assets, 'assets');
+                populateTable('liabilitiesTableBody', data.liabilities, 'liabilities');
+
+            }, [data]);
+
+            const populateTable = (tableBodyId, data, type) => {
+                const tbody = document.getElementById(tableBodyId);
+                if (!tbody) return;
+
+                tbody.innerHTML = '';
+
+                data.forEach(item => {
+                    const row = document.createElement('tr');
+
+                    if (type === 'income' || type === 'expenses') {
+                        row.innerHTML = `
+                            <td>${item.date}</td>
+                            <td>${item.description}</td>
+                            <td>${item.category}</td>
+                            <td class="amount-${type === 'income' ? 'positive' : 'negative'}">${formatCurrency(item.amount)}</td>
+                            <td>
+                                <button class="btn" onclick="editItem('${type}', ${item.id})" style="padding: 5px 10px; font-size: 0.8rem; margin-right: 5px;">Edit</button>
+                                <button class="btn" onclick="deleteItem('${type}', ${item.id})" style="padding: 5px 10px; font-size: 0.8rem; background: #e53e3e; color: white;">Delete</button>
+                            </td>
+                        `;
+                    } else if (type === 'assets') {
+                        row.innerHTML = `
+                            <td>${item.name}</td>
+                            <td>${item.category}</td>
+                            <td class="amount-positive">${formatCurrency(item.value)}</td>
+                            <td>
+                                <button class="btn" onclick="editItem('assets', ${item.id})" style="padding: 5px 10px; font-size: 0.8rem; margin-right: 5px;">Edit</button>
+                                <button class="btn" onclick="deleteItem('assets', ${item.id})" style="padding: 5px 10px; font-size: 0.8rem; background: #e53e3e; color: white;">Delete</button>
+                            </td>
+                        `;
+                    } else if (type === 'liabilities') {
+                        row.innerHTML = `
+                            <td>${item.name}</td>
+                            <td>${item.category}</td>
+                            <td class="amount-negative">${formatCurrency(item.amount)}</td>
+                            <td>${item.rate}</td>
+                            <td>
+                                <button class="btn" onclick="editItem('liabilities', ${item.id})" style="padding: 5px 10px; font-size: 0.8rem; margin-right: 5px;">Edit</button>
+                                <button class="btn" onclick="deleteItem('liabilities', ${item.id})" style="padding: 5px 10px; font-size: 0.8rem; background: #e53e3e; color: white;">Delete</button>
+                            </td>
+                        `;
+                    }
+
+                    tbody.appendChild(row);
+                });
+            };
+
+            return React.createElement('div', { className: 'container' },
+                // Header
+                React.createElement('header', { className: 'header' },
+                    React.createElement('div', { className: 'header-content' },
+                        React.createElement('h1', null,
+                            React.createElement('i', { className: 'fas fa-wallet' }),
+                            ' Personal Finance Manager'
+                        ),
+                        React.createElement('div', null,
+                            React.createElement('select', {
+                                id: 'monthSelect',
+                                style: { padding: '8px', borderRadius: '5px', border: '1px solid #ddd' }
+                            },
+                                React.createElement('option', { value: '2024-01' }, 'January 2024'),
+                                React.createElement('option', { value: '2023-12' }, 'December 2023'),
+                                React.createElement('option', { value: 'new' }, '+ Add New Month')
+                            )
+                        )
+                    )
+                ),
+
+                // Stats Grid
+                React.createElement('div', { className: 'stats-grid' },
+                    React.createElement('div', { className: 'stat-card' },
+                        React.createElement('div', { className: 'stat-header' },
+                            React.createElement('div', { className: 'stat-label' }, 'Total Income'),
+                            React.createElement('div', { className: 'stat-icon green' },
+                                React.createElement('i', { className: 'fas fa-arrow-up' })
+                            )
+                        ),
+                        React.createElement('div', { className: 'stat-value', id: 'totalIncome' }, '₹0')
+                    ),
+                    React.createElement('div', { className: 'stat-card' },
+                        React.createElement('div', { className: 'stat-header' },
+                            React.createElement('div', { className: 'stat-label' }, 'Total Expenses'),
+                            React.createElement('div', { className: 'stat-icon red' },
+                                React.createElement('i', { className: 'fas fa-arrow-down' })
+                            )
+                        ),
+                        React.createElement('div', { className: 'stat-value', id: 'totalExpenses' }, '₹0')
+                    ),
+                    React.createElement('div', { className: 'stat-card' },
+                        React.createElement('div', { className: 'stat-header' },
+                            React.createElement('div', { className: 'stat-label' }, 'Total Assets'),
+                            React.createElement('div', { className: 'stat-icon blue' },
+                                React.createElement('i', { className: 'fas fa-coins' })
+                            )
+                        ),
+                        React.createElement('div', { className: 'stat-value', id: 'totalAssets' }, '₹0')
+                    ),
+                    React.createElement('div', { className: 'stat-card' },
+                        React.createElement('div', { className: 'stat-header' },
+                            React.createElement('div', { className: 'stat-label' }, 'Total Liabilities'),
+                            React.createElement('div', { className: 'stat-icon orange' },
+                                React.createElement('i', { className: 'fas fa-credit-card' })
+                            )
+                        ),
+                        React.createElement('div', { className: 'stat-value', id: 'totalLiabilities' }, '₹0')
+                    ),
+                    React.createElement('div', { className: 'stat-card' },
+                        React.createElement('div', { className: 'stat-header' },
+                            React.createElement('div', { className: 'stat-label' }, 'Net Worth'),
+                            React.createElement('div', { className: 'stat-icon', style: { background: 'linear-gradient(135deg, #6366f1 0%, #ec4899 100%)' } },
+                                React.createElement('i', { className: 'fas fa-wallet' })
+                            )
+                        ),
+                        React.createElement('div', { className: 'stat-value', id: 'netWorth' }, '₹0')
+                    )
+                ),
+
+                // Navigation Tabs
+                React.createElement('nav', { className: 'nav-tabs' },
+                    React.createElement('button', {
+                        className: 'tab-btn active',
+                        'data-tab': 'income',
+                        onClick: () => setActiveTab('income')
+                    },
+                        React.createElement('i', { className: 'fas fa-arrow-up' }),
+                        ' Income'
+                    ),
+                    React.createElement('button', {
+                        className: 'tab-btn',
+                        'data-tab': 'expenses',
+                        onClick: () => setActiveTab('expenses')
+                    },
+                        React.createElement('i', { className: 'fas fa-receipt' }),
+                        ' Expenses'
+                    ),
+                    React.createElement('button', {
+                        className: 'tab-btn',
+                        'data-tab': 'assets',
+                        onClick: () => setActiveTab('assets')
+                    },
+                        React.createElement('i', { className: 'fas fa-coins' }),
+                        ' Assets'
+                    ),
+                    React.createElement('button', {
+                        className: 'tab-btn',
+                        'data-tab': 'liabilities',
+                        onClick: () => setActiveTab('liabilities')
+                    },
+                        React.createElement('i', { className: 'fas fa-credit-card' }),
+                        ' Liabilities'
+                    )
+                ),
+
+                // Tab Contents
+                React.createElement('div', { id: 'income', className: 'tab-content active' },
+                    React.createElement('div', { className: 'section-header' },
+                        React.createElement('h2', null,
+                            React.createElement('i', { className: 'fas fa-arrow-up' }),
+                            ' Income'
+                        ),
+                        React.createElement('button', {
+                            className: 'btn btn-primary',
+                            onClick: () => addIncome()
+                        },
+                            React.createElement('i', { className: 'fas fa-plus' }),
+                            ' Add Income'
+                        )
+                    ),
+                    React.createElement('table', { className: 'data-table' },
+                        React.createElement('thead', null,
+                            React.createElement('tr', null,
+                                React.createElement('th', null, 'Date'),
+                                React.createElement('th', null, 'Description'),
+                                React.createElement('th', null, 'Category'),
+                                React.createElement('th', null, 'Amount'),
+                                React.createElement('th', null, 'Actions')
+                            )
+                        ),
+                        React.createElement('tbody', { id: 'incomeTableBody' })
+                    )
+                ),
+
+                React.createElement('div', { id: 'expenses', className: 'tab-content' },
+                    React.createElement('div', { className: 'section-header' },
+                        React.createElement('h2', null,
+                            React.createElement('i', { className: 'fas fa-receipt' }),
+                            ' Expenses'
+                        ),
+                        React.createElement('button', {
+                            className: 'btn btn-primary',
+                            onClick: () => addExpense()
+                        },
+                            React.createElement('i', { className: 'fas fa-plus' }),
+                            ' Add Expense'
+                        )
+                    ),
+                    React.createElement('table', { className: 'data-table' },
+                        React.createElement('thead', null,
+                            React.createElement('tr', null,
+                                React.createElement('th', null, 'Date'),
+                                React.createElement('th', null, 'Description'),
+                                React.createElement('th', null, 'Category'),
+                                React.createElement('th', null, 'Amount'),
+                                React.createElement('th', null, 'Actions')
+                            )
+                        ),
+                        React.createElement('tbody', { id: 'expensesTableBody' })
+                    )
+                ),
+
+                React.createElement('div', { id: 'assets', className: 'tab-content' },
+                    React.createElement('div', { className: 'section-header' },
+                        React.createElement('h2', null,
+                            React.createElement('i', { className: 'fas fa-coins' }),
+                            ' Assets'
+                        ),
+                        React.createElement('button', {
+                            className: 'btn btn-primary',
+                            onClick: () => addAsset()
+                        },
+                            React.createElement('i', { className: 'fas fa-plus' }),
+                            ' Add Asset'
+                        )
+                    ),
+                    React.createElement('table', { className: 'data-table' },
+                        React.createElement('thead', null,
+                            React.createElement('tr', null,
+                                React.createElement('th', null, 'Name'),
+                                React.createElement('th', null, 'Category'),
+                                React.createElement('th', null, 'Value'),
+                                React.createElement('th', null, 'Actions')
+                            )
+                        ),
+                        React.createElement('tbody', { id: 'assetsTableBody' })
+                    )
+                ),
+
+                React.createElement('div', { id: 'liabilities', className: 'tab-content' },
+                    React.createElement('div', { className: 'section-header' },
+                        React.createElement('h2', null,
+                            React.createElement('i', { className: 'fas fa-credit-card' }),
+                            ' Liabilities'
+                        ),
+                        React.createElement('button', {
+                            className: 'btn btn-primary',
+                            onClick: () => addLiability()
+                        },
+                            React.createElement('i', { className: 'fas fa-plus' }),
+                            ' Add Liability'
+                        )
+                    ),
+                    React.createElement('table', { className: 'data-table' },
+                        React.createElement('thead', null,
+                            React.createElement('tr', null,
+                                React.createElement('th', null, 'Name'),
+                                React.createElement('th', null, 'Category'),
+                                React.createElement('th', null, 'Amount'),
+                                React.createElement('th', null, 'Interest Rate'),
+                                React.createElement('th', null, 'Actions')
+                            )
+                        ),
+                        React.createElement('tbody', { id: 'liabilitiesTableBody' })
+                    )
+                ),
+
+                // Loading overlay
+                loading && React.createElement('div', {
+                    style: {
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        background: 'rgba(0,0,0,0.5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 9999
+                    }
+                },
+                    React.createElement('div', {
+                        style: {
+                            background: 'white',
+                            padding: '20px',
+                            borderRadius: '10px',
+                            textAlign: 'center'
+                        }
+                    }, 'Loading data...')
+                ),
+
+                // Error message
+                error && React.createElement('div', {
+                    style: {
+                        background: '#fee',
+                        color: '#c33',
+                        padding: '10px',
+                        borderRadius: '5px',
+                        marginBottom: '20px',
+                        border: '1px solid #fcc'
+                    }
+                },
+                    React.createElement('strong', null, 'Error:'),
+                    ' ' + error,
+                    React.createElement('button', {
+                        onClick: () => loadData(),
+                        style: { marginLeft: '10px', padding: '5px 10px' }
+                    }, 'Retry')
+                )
+            );
+        };
+
+        // Global functions for table actions (called from onclick handlers)
+        window.addIncome = () => {
+            const description = prompt('Enter income description:');
+            const category = prompt('Enter category (Job, Business, etc.):');
+            const amount = prompt('Enter amount:');
+            const date = prompt('Enter date (YYYY-MM-DD):');
+
+            if (description && category && amount && date) {
+                const newItem = {
+                    description,
+                    category,
+                    amount: parseFloat(amount),
+                    date,
+                    type: 'income'
+                };
+
+                ApiService.addIncome(newItem)
+                    .then(() => window.location.reload())
+                    .catch(error => alert('Failed to add income: ' + error.message));
+            }
+        };
+
+        window.addExpense = () => {
+            const description = prompt('Enter expense description:');
+            const category = prompt('Enter category (Food, Utilities, etc.):');
+            const amount = prompt('Enter amount:');
+            const date = prompt('Enter date (YYYY-MM-DD):');
+
+            if (description && category && amount && date) {
+                const newItem = {
+                    description,
+                    category,
+                    amount: parseFloat(amount),
+                    date,
+                    type: 'expense'
+                };
+
+                ApiService.addExpense(newItem)
+                    .then(() => window.location.reload())
+                    .catch(error => alert('Failed to add expense: ' + error.message));
+            }
+        };
+
+        window.addAsset = () => {
+            const name = prompt('Enter asset name:');
+            const category = prompt('Enter category (Real Estate, Vehicle, etc.):');
+            const value = prompt('Enter value:');
+
+            if (name && category && value) {
+                const newItem = {
+                    name,
+                    category,
+                    value: parseFloat(value)
+                };
+
+                ApiService.addAsset(newItem)
+                    .then(() => window.location.reload())
+                    .catch(error => alert('Failed to add asset: ' + error.message));
+            }
+        };
+
+        window.addLiability = () => {
+            const name = prompt('Enter liability name:');
+            const category = prompt('Enter category (Mortgage, Loan, etc.):');
+            const amount = prompt('Enter amount:');
+            const rate = prompt('Enter interest rate (%):');
+
+            if (name && category && amount && rate) {
+                const newItem = {
+                    name,
+                    category,
+                    amount: parseFloat(amount),
+                    rate: rate + '%'
+                };
+
+                ApiService.addLiability(newItem)
+                    .then(() => window.location.reload())
+                    .catch(error => alert('Failed to add liability: ' + error.message));
+            }
+        };
+
+        window.editItem = (type, id) => {
+            // This would need to be implemented with proper modal/state management
+            alert(`Edit ${type} with ID: ${id} - Modal implementation needed`);
+        };
+
+        window.deleteItem = (type, id) => {
+            if (confirm(`Are you sure you want to delete this ${type}?`)) {
+                let deletePromise;
+                switch (type) {
+                    case 'income':
+                        deletePromise = ApiService.deleteIncome(id);
+                        break;
+                    case 'expenses':
+                        deletePromise = ApiService.deleteExpense(id);
+                        break;
+                    case 'assets':
+                        deletePromise = ApiService.deleteAsset(id);
+                        break;
+                    case 'liabilities':
+                        deletePromise = ApiService.deleteLiability(id);
+                        break;
+                }
+
+                deletePromise
+                    .then(() => {
+                        alert(`${type} deleted successfully!`);
+                        window.location.reload();
+                    })
+                    .catch(error => alert('Failed to delete: ' + error.message));
+            }
+        };
+
+        // Render the app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(React.createElement(App));
+    </script>
+</body>
+</html>

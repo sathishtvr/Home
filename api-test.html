@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <h1>API Test Page</h1>
+    <div id="results"></div>
+
+    <script>
+        const API_BASE = 'http://localhost/expense-manager/api-php';
+
+        async function testAPIs() {
+            const results = document.getElementById('results');
+            results.innerHTML = 'Testing APIs...<br>';
+
+            try {
+                // Test all APIs
+                const [incomeRes, expensesRes, assetsRes, liabilitiesRes] = await Promise.all([
+                    axios.get(`${API_BASE}/income.php`),
+                    axios.get(`${API_BASE}/expenses.php`),
+                    axios.get(`${API_BASE}/assets.php`),
+                    axios.get(`${API_BASE}/liabilities.php`)
+                ]);
+
+                results.innerHTML += '✅ Income API: ' + JSON.stringify(incomeRes.data) + '<br>';
+                results.innerHTML += '✅ Expenses API: ' + JSON.stringify(expensesRes.data) + '<br>';
+                results.innerHTML += '✅ Assets API: ' + JSON.stringify(assetsRes.data) + '<br>';
+                results.innerHTML += '✅ Liabilities API: ' + JSON.stringify(liabilitiesRes.data) + '<br>';
+
+                results.innerHTML += '<br><strong>All APIs working perfectly!</strong>';
+
+            } catch (error) {
+                results.innerHTML += '❌ Error: ' + error.message + '<br>';
+                console.error('API Error:', error);
+            }
+        }
+
+        // Test on page load
+        testAPIs();
+    </script>
+</body>
+</html>

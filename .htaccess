@@ -1,0 +1,12 @@
+# Protect sensitive files
+<FilesMatch "^(config\.php|\.env)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Enable error logging
+php_flag display_errors Off
+php_flag log_errors On
+
+# Set default charset
+AddDefaultCharset UTF-8
